@@ -1,5 +1,6 @@
 using AutoMapper;
 using Project.Application.DTOs.Cart;
+using Project.Application.DTOs.Category;
 using Project.Application.DTOs.Order;
 using Project.Application.DTOs.Product;
 using Project.Application.DTOs.PromoCode;
@@ -11,15 +12,16 @@ public class MappingProfile : Profile
 {
     public MappingProfile()
     {
+        // Category mappings
+        CreateMap<Category, CategoryDto>()
+            .ForMember(dest => dest.SubCategories, opt => opt.MapFrom(src => src.SubCategories));
+
         // Product mappings
         CreateMap<Product, ProductDto>()
             .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.Category.Name))
             .ForMember(dest => dest.Images, opt => opt.MapFrom(src => src.Images));
 
         CreateMap<ProductImage, ProductImageDto>();
-
-        // Category mappings (Added for completeness if needed)
-        // CreateMap<Category, CategoryDto>();
 
         // Cart mappings
         CreateMap<Cart, CartDto>()

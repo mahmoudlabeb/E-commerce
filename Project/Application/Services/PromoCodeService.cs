@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Project.Application.Common;
 using Project.Application.DTOs.PromoCode;
 using Project.Application.Interfaces;
 using Project.Domain.Entities;
@@ -26,10 +27,41 @@ public class PromoCodeService : IPromoCodeService
         return promo == null ? null : _mapper.Map<PromoCodeDto>(promo);
     }
 
-    public async Task<IEnumerable<PromoCodeDto>> GetAllAsync()
+    public async Task<PagedResponseDto<PromoCodeDto>> GetAllAsync(PagedRequestDto request)
     {
-        var promos = await _unitOfWork.PromoCodes.GetAllAsync();
-        return _mapper.Map<IEnumerable<PromoCodeDto>>(promos);
+        var query = _unitOfWork.PromoCodes.GetQueryable();
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        {
+            var search = request.SearchTerm.ToUpper();
+            query = query.Where(p => p.Code.Contains(search));
+        }
+
+        // Sorting
+        if (!string.IsNullOrWhiteSpace(request.SortColumn))
+        {
+            bool isDesc = request.SortDirection?.ToLower() == "desc";
+            query = request.SortColumn.ToLower() switch
+            {
+                "code" => isDesc ? query.OrderByDescending(p => p.Code) : query.OrderBy(p => p.Code),
+                "discount" => isDesc ? query.OrderByDescending(p => p.DiscountPercentage) : query.OrderBy(p => p.DiscountPercentage),
+                "expiry" => isDesc ? query.OrderByDescending(p => p.ExpiryDate) : query.OrderBy(p => p.ExpiryDate),
+                _ => query.OrderByDescending(p => p.CreatedAt)
+            };
+        }
+        else
+        {
+            query = query.OrderByDescending(p => p.CreatedAt);
+        }
+
+        var count = await query.CountAsync();
+        var items = await query
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync();
+
+        var dtos = _mapper.Map<IEnumerable<PromoCodeDto>>(items);
+        return new PagedResponseDto<PromoCodeDto>(dtos, count, request.PageNumber, request.PageSize);
     }
 
     public async Task<PromoCodeDto> CreateAsync(CreatePromoCodeDto dto)

@@ -1,3 +1,4 @@
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Project.Application.Common;
 using Project.Application.DTOs.Category;
@@ -10,10 +11,12 @@ namespace Project.Application.Services;
 public class CategoryService : ICategoryService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
 
-    public CategoryService(IUnitOfWork unitOfWork)
+    public CategoryService(IUnitOfWork unitOfWork, IMapper mapper)
     {
         _unitOfWork = unitOfWork;
+        _mapper = mapper;
     }
 
     public async Task<CategoryDto?> GetByIdAsync(int id)
@@ -22,26 +25,7 @@ public class CategoryService : ICategoryService
             .Include(c => c.SubCategories)
             .FirstOrDefaultAsync(c => c.Id == id);
 
-        if (category == null) return null;
-
-        return new CategoryDto
-        {
-            Id = category.Id,
-            Name = category.Name,
-            Description = category.Description,
-            ImageUrl = category.ImageUrl,
-            ParentCategoryId = category.ParentCategoryId,
-            CreatedAt = category.CreatedAt,
-            SubCategories = category.SubCategories.Select(s => new CategoryDto
-            {
-                Id = s.Id,
-                Name = s.Name,
-                Description = s.Description,
-                ImageUrl = s.ImageUrl,
-                ParentCategoryId = s.ParentCategoryId,
-                CreatedAt = s.CreatedAt
-            }).ToList()
-        };
+        return category == null ? null : _mapper.Map<CategoryDto>(category);
     }
 
     public async Task<PagedResponseDto<CategoryDto>> GetAllAsync(PagedRequestDto requestDto)
@@ -75,27 +59,10 @@ public class CategoryService : ICategoryService
             .Include(c => c.SubCategories)
             .Skip((requestDto.PageNumber - 1) * requestDto.PageSize)
             .Take(requestDto.PageSize)
-            .Select(c => new CategoryDto
-            {
-                Id = c.Id,
-                Name = c.Name,
-                Description = c.Description,
-                ImageUrl = c.ImageUrl,
-                ParentCategoryId = c.ParentCategoryId,
-                CreatedAt = c.CreatedAt,
-                SubCategories = c.SubCategories.Select(s => new CategoryDto
-                {
-                    Id = s.Id,
-                    Name = s.Name,
-                    Description = s.Description,
-                    ImageUrl = s.ImageUrl,
-                    ParentCategoryId = s.ParentCategoryId,
-                    CreatedAt = s.CreatedAt
-                }).ToList()
-            })
             .ToListAsync();
 
-        return new PagedResponseDto<CategoryDto>(items, count, requestDto.PageNumber, requestDto.PageSize);
+        var dtos = _mapper.Map<IEnumerable<CategoryDto>>(items);
+        return new PagedResponseDto<CategoryDto>(dtos, count, requestDto.PageNumber, requestDto.PageSize);
     }
 
     public async Task<CategoryDto> CreateAsync(CreateCategoryDto dto)
@@ -111,15 +78,7 @@ public class CategoryService : ICategoryService
         await _unitOfWork.Categories.AddAsync(category);
         await _unitOfWork.CompleteAsync();
 
-        return new CategoryDto
-        {
-            Id = category.Id,
-            Name = category.Name,
-            Description = category.Description,
-            ImageUrl = category.ImageUrl,
-            ParentCategoryId = category.ParentCategoryId,
-            CreatedAt = category.CreatedAt
-        };
+        return _mapper.Map<CategoryDto>(category);
     }
 
     public async Task<bool> UpdateAsync(int id, UpdateCategoryDto dto)

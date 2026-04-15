@@ -19,10 +19,10 @@ public class PromoCodesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] PagedRequestDto request)
     {
-        var result = await _promoCodeService.GetAllAsync();
-        return Ok(ApiResponse<IEnumerable<PromoCodeDto>>.Success(result));
+        var result = await _promoCodeService.GetAllAsync(request);
+        return Ok(ApiResponse<PagedResponseDto<PromoCodeDto>>.Success(result));
     }
 
     [HttpPost]
